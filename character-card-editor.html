@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天地 컴퍼니 — 캐릭터 카드 에디터</title>
+<style>
+  :root{
+    --bg:#0f1119; --panel:#161a26; --panel2:#1d2230; --line:#2a3142;
+    --text:#d7dbe7; --sub:#8a93a8; --accent:#5b87c7; --accent2:#a8474c;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:-0.01em;}
+  .app{display:grid;grid-template-columns:minmax(360px,420px) 1fr;min-height:100vh;}
+  @media(max-width:980px){.app{grid-template-columns:1fr}}
+
+  /* ---------- 좌측 편집 패널 ---------- */
+  .editor{background:var(--panel);border-right:1px solid var(--line);
+    padding:22px 22px 80px;overflow-y:auto;max-height:100vh;}
+  .editor h1{font-size:18px;margin:0 0 2px;letter-spacing:0.02em;}
+  .editor .lede{font-size:12px;color:var(--sub);margin:0 0 18px;}
+
+  .theme-toggle{display:flex;gap:8px;margin-bottom:20px;}
+  .theme-toggle button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;
+    transition:.15s;}
+  .theme-toggle button .dot{display:inline-block;width:9px;height:9px;border-radius:50%;
+    margin-right:6px;vertical-align:middle;}
+  .theme-toggle button[data-on="true"].blue{border-color:#5b87c7;box-shadow:0 0 0 1px #5b87c7 inset;background:#1a2740;}
+  .theme-toggle button[data-on="true"].red{border-color:#b84c52;box-shadow:0 0 0 1px #b84c52 inset;background:#321b1d;}
+
+  .group{margin-bottom:22px;}
+  .group > .glabel{font-size:11px;letter-spacing:0.18em;color:var(--sub);
+    text-transform:uppercase;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+  .group > .glabel::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  label.f{display:block;margin-bottom:11px;}
+  label.f > span{display:block;font-size:11.5px;color:var(--sub);margin-bottom:5px;}
+  input[type=text],textarea{width:100%;background:var(--panel2);border:1px solid var(--line);
+    border-radius:9px;color:var(--text);padding:9px 11px;font-size:13px;font-family:inherit;
+    resize:vertical;transition:.15s;}
+  input:focus,textarea:focus{outline:none;border-color:var(--accent);}
+  textarea{min-height:74px;line-height:1.6;}
+
+  /* 이미지 업로드 */
+  .uploader{border:1.5px dashed var(--line);border-radius:12px;padding:16px;text-align:center;
+    cursor:pointer;transition:.15s;background:var(--panel2);}
+  .uploader:hover{border-color:var(--accent);}
+  .uploader.drag{border-color:var(--accent);background:#1a2740;}
+  .uploader .ic{font-size:26px;}
+  .uploader .t{font-size:12.5px;margin-top:4px;}
+  .uploader .s{font-size:11px;color:var(--sub);margin-top:2px;}
+  .upstatus{font-size:11.5px;margin-top:7px;min-height:16px;}
+  .upstatus.ok{color:#6fcf97;} .upstatus.err{color:#eb6b6b;} .upstatus.busy{color:var(--accent);}
+  .thumb{margin-top:8px;display:none;}
+  .thumb img{max-width:100%;border-radius:8px;border:1px solid var(--line);}
+
+  .row2{display:flex;gap:8px;} .row2 > *{flex:1;}
+
+  .btnrow{display:flex;gap:8px;margin-top:8px;}
+  .btn{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);font-size:13px;font-weight:700;cursor:pointer;transition:.15s;}
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.primary.red{background:var(--accent2);border-color:var(--accent2);}
+
+  details.settings{margin-bottom:20px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:4px 14px;}
+  details.settings summary{cursor:pointer;font-size:12.5px;font-weight:700;padding:10px 0;color:var(--sub);}
+  details.settings[open] summary{color:var(--text);}
+  .warn{font-size:11px;color:#e0a96d;background:#2a2113;border:1px solid #463417;border-radius:8px;
+    padding:8px 10px;margin:6px 0 12px;line-height:1.5;}
+
+  /* ---------- 우측 미리보기 ---------- */
+  .preview{background:#e9edf4;overflow-y:auto;max-height:100vh;padding:26px;}
+  .preview-bar{position:sticky;top:-26px;z-index:5;background:#e9edf4;margin:-26px -26px 18px;
+    padding:14px 26px;border-bottom:1px solid #d4dae5;display:flex;gap:8px;align-items:center;}
+  .preview-bar .ttl{font-size:13px;font-weight:800;color:#39415a;margin-right:auto;}
+  .preview-bar .btn{background:#fff;color:#39415a;border-color:#d4dae5;}
+  .preview-bar .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .preview-bar .btn.primary.red{background:var(--accent2);border-color:var(--accent2);}
+  .stage{box-shadow:0 18px 50px rgba(40,55,90,0.18);border-radius:18px;overflow:hidden;background:#fbfcfe;}
+
+  /* 코드 모달 */
+  .modal{position:fixed;inset:0;background:rgba(8,10,16,.7);display:none;align-items:center;
+    justify-content:center;z-index:50;padding:24px;}
+  .modal.show{display:flex;}
+  .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    width:min(820px,100%);max-height:84vh;display:flex;flex-direction:column;overflow:hidden;}
+  .modal .head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;}
+  .modal .head .t{font-weight:800;margin-right:auto;}
+  .modal textarea{flex:1;margin:0;border:none;border-radius:0;background:#0c0e15;min-height:300px;
+    font-family:'SF Mono',Consolas,monospace;font-size:12px;}
+  .modal .foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= 좌측: 편집 ================= -->
+  <aside class="editor">
+    <h1>天地 컴퍼니 · 캐릭터 카드 에디터</h1>
+    <p class="lede">내용을 채우고 테마를 고르면 오른쪽에 바로 반영됩니다. 이미지는 ImageKit에 자동 업로드돼요.</p>
+
+    <!-- ImageKit 설정 -->
+    <details class="settings">
+      <summary>⚙️ ImageKit 설정 (최초 1회)</summary>
+      <div class="warn">⚠️ Private Key는 이 브라우저에만 저장됩니다(localStorage). 이 파일/페이지를 <b>공개로 올리지 마세요.</b> 본인 PC에서 로컬로만 사용하세요.</div>
+      <label class="f"><span>Public Key</span><input type="text" id="ikPublic" placeholder="public_xxxxxxxx"></label>
+      <label class="f"><span>Private Key</span><input type="text" id="ikPrivate" placeholder="private_xxxxxxxx"></label>
+      <label class="f"><span>URL Endpoint (선택, 미리보기 도메인)</span><input type="text" id="ikEndpoint" placeholder="https://ik.imagekit.io/your_id"></label>
+      <label class="f"><span>업로드 폴더 (선택)</span><input type="text" id="ikFolder" placeholder="/characters"></label>
+      <div class="btnrow"><button class="btn primary" id="saveKeys">키 저장</button></div>
+      <div class="upstatus" id="keyStatus"></div>
+    </details>
+
+    <!-- 테마 -->
+    <div class="group">
+      <div class="glabel">테마</div>
+      <div class="theme-toggle">
+        <button class="blue" data-theme="blue"><span class="dot" style="background:#5b87c7"></span>가디언 · 천국부</button>
+        <button class="red" data-theme="red"><span class="dot" style="background:#b84c52"></span>집행관 · 지옥부</button>
+      </div>
+    </div>
+
+    <!-- 히어로 -->
+    <div class="group">
+      <div class="glabel">상단 (HERO)</div>
+      <label class="f"><span>캐릭터 이미지</span></label>
+      <div class="uploader" id="dropHero">
+        <div class="ic">🖼️</div>
+        <div class="t">클릭 또는 드래그해서 업로드</div>
+        <div class="s">ImageKit에 올린 뒤 자동으로 링크가 채워집니다</div>
+        <input type="file" id="fileHero" accept="image/*" hidden>
+      </div>
+      <div class="upstatus" id="heroStatus"></div>
+      <div class="thumb" id="heroThumb"><img></div>
+      <label class="f" style="margin-top:10px;"><span>이미지 URL (직접 입력/수정 가능)</span><input type="text" id="heroImage" placeholder="https://ik.imagekit.io/..."></label>
+      <label class="f"><span>캐릭터 이름</span><input type="text" id="name" value="캐릭터 이름"></label>
+      <label class="f"><span>한 줄 소개 / 캐치프레이즈</span><input type="text" id="catch" value="한 줄 소개 또는 캐치프레이즈가 들어가는 자리"></label>
+    </div>
+
+    <!-- 기본 정보 -->
+    <div class="group">
+      <div class="glabel">기본 정보</div>
+      <div class="row2">
+        <label class="f"><span>서임명</span><input type="text" id="info1v" value="홍길동"></label>
+        <label class="f"><span>소속</span><input type="text" id="info2v" value="천국부"></label>
+      </div>
+      <label class="f"><span>근속 연수</span><input type="text" id="info3v" value="00년"></label>
+    </div>
+
+    <!-- 외형 -->
+    <div class="group">
+      <div class="glabel">외형 (Appearance)</div>
+      <label class="f"><span>외형 설명</span><textarea id="appearance">외형 설명이 들어가는 자리입니다. 머리카락 색과 길이, 눈동자 색, 체형, 피부톤, 특이 외형(흉터·점·문신 등)을 간결하게 서술합니다.</textarea></label>
+    </div>
+
+    <!-- 특징 -->
+    <div class="group">
+      <div class="glabel">특징 (Traits)</div>
+      <label class="f"><span>성격 키워드 (쉼표로 구분)</span><input type="text" id="keywords" value="키워드1, 키워드2, 키워드3, 키워드4"></label>
+      <label class="f"><span>특징 설명</span><textarea id="traits">특징 설명이 들어가는 자리입니다. 핵심 성격을 간결하게 서술하고, 호불호·버릇·말버릇·거주지·생활 습관 등 캐릭터를 구체화하는 정보를 자유롭게 채워 넣으면 됩니다.</textarea></label>
+    </div>
+
+    <!-- 능력 -->
+    <div class="group">
+      <div class="glabel">능력 (Ability)</div>
+      <div class="row2">
+        <label class="f"><span>능력명 (한글)</span><input type="text" id="abilityKo" value="능력명"></label>
+        <label class="f"><span>능력명 (영문)</span><input type="text" id="abilityEn" value="ABILITY NAME"></label>
+      </div>
+      <label class="f"><span>능력 설명</span><textarea id="abilityDesc">능력에 대한 설명이 들어가는 자리입니다. 능력의 원리, 발동 방식, 특징 등을 간결하게 서술합니다.</textarea></label>
+      <div class="row2">
+        <label class="f"><span>세부 1 제목</span><input type="text" id="sub1t" value="세부 특성 1"></label>
+        <label class="f"><span>세부 1 내용</span><input type="text" id="sub1d" value="설명이 들어가는 자리"></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>세부 2 제목</span><input type="text" id="sub2t" value="세부 특성 2"></label>
+        <label class="f"><span>세부 2 내용</span><input type="text" id="sub2d" value="설명이 들어가는 자리"></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>세부 3 제목</span><input type="text" id="sub3t" value="세부 특성 3"></label>
+        <label class="f"><span>세부 3 내용</span><input type="text" id="sub3d" value="설명이 들어가는 자리"></label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= 우측: 미리보기 ================= -->
+  <main class="preview">
+    <div class="preview-bar">
+      <span class="ttl">미리보기</span>
+      <button class="btn primary" id="btnCode">&lt;/&gt; HTML 코드 보기</button>
+    </div>
+    <div class="stage" id="stage"></div>
+  </main>
+</div>
+
+<!-- 코드 모달 -->
+<div class="modal" id="codeModal">
+  <div class="box">
+    <div class="head"><span class="t">생성된 HTML</span>
+      <button class="btn primary" id="copyCode">복사</button>
+      <button class="btn" id="downloadCode">.html 저장</button>
+      <button class="btn" id="closeModal">닫기</button>
+    </div>
+    <textarea id="codeArea" readonly spellcheck="false"></textarea>
+    <div class="foot" style="color:var(--sub);font-size:11.5px;">이 코드를 블로그 글에 그대로 붙여넣으세요.</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   테마 팔레트 (가디언=파랑 / 집행관=빨강)
+============================================================ */
+const THEMES = {
+  blue:{
+    affiliation:"천국부",
+    heroGrad:"linear-gradient(180deg,#8a99bb 0%,#bcc6dd 55%,#fbfcfe 100%)",
+    accent:"#36598f", accentMid:"#5b87c7", label:"#7d97c2", labelSoft:"#9aa3bb",
+    chipBg:"#eef3fb", chipText:"#36598f",
+    appearGrad:"linear-gradient(150deg,#eef3fb 0%,#e4edf9 100%)", appearShadow:"rgba(80,110,170,0.1)",
+    traitBg:"#f5f9fd", traitBorder:"#dae5f3",
+    abilityGrad:"linear-gradient(135deg,#eef3fb 0%,#dde8f7 100%)", abilityShadow:"rgba(80,110,170,0.12)",
+    abilityBorder:"#cfddf0", bodyText:"#54627d", headText:"#39415a"
+  },
+  red:{
+    affiliation:"지옥부",
+    heroGrad:"linear-gradient(180deg,#b08a8e 0%,#ddc6c8 55%,#fbfcfe 100%)",
+    accent:"#a8474c", accentMid:"#b84c52", label:"#c0888b", labelSoft:"#bb9a9d",
+    chipBg:"#f7eeef", chipText:"#a8474c",
+    appearGrad:"linear-gradient(150deg,#f7eeef 0%,#f4e4e5 100%)", appearShadow:"rgba(170,80,90,0.1)",
+    traitBg:"#fdf6f6", traitBorder:"#f0dada",
+    abilityGrad:"linear-gradient(135deg,#f7eeef 0%,#f7dedf 100%)", abilityShadow:"rgba(170,80,90,0.12)",
+    abilityBorder:"#f0cfd1", bodyText:"#7d5458", headText:"#5a3941"
+  }
+};
+let currentTheme = "blue";
+
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+/* ============================================================
+   카드 HTML 생성 (원본 템플릿 구조 유지, 테마만 치환)
+============================================================ */
+function buildCard(){
+  const t = THEMES[currentTheme];
+  const g = id => document.getElementById(id).value;
+  const img = g("heroImage").trim();
+  const keywords = g("keywords").split(",").map(s=>s.trim()).filter(Boolean);
+
+  const heroImg = img
+    ? `<img src="${esc(img)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;opacity:0.97;" />`
+    : "";
+
+  const chips = keywords.map(k =>
+    `<span style="padding:6px 16px;border-radius:999px;background:${t.chipBg};font-size:12.5px;color:${t.chipText};font-weight:600;"># ${esc(k)}</span>`
+  ).join("\n");
+
+  const infoBadge = (lab,val)=>`<div style="padding:10px 20px;border-radius:12px;background:${t.chipBg};text-align:center;min-width:90px;">
+<p style="margin:0;font-size:10.5px;letter-spacing:0.1em;color:${t.label};font-weight:600;">${esc(lab)}</p>
+<p style="margin:4px 0 0;font-size:14px;color:${t.accent};font-weight:700;">${esc(val)}</p>
+</div>`;
+
+  const sub = (tt,dd)=>`<div style="flex:1 1 160px;">
+<p style="margin:0 0 4px;font-size:12px;font-weight:700;color:${t.accent};">${esc(tt)}</p>
+<p style="margin:0;font-size:12.5px;color:${t.bodyText};">${esc(dd)}</p>
+</div>`;
+
+  return `<div style="max-width:920px;margin:0 auto;background:#fbfcfe;font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#4b5468;line-height:1.65;letter-spacing:-0.01em;">
+
+<!-- ===== HERO ===== -->
+<div style="position:relative;width:100%;height:520px;overflow:hidden;background:${t.heroGrad};">
+${heroImg}
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,28,48,0.25) 0%,rgba(20,28,48,0.05) 30%,rgba(20,28,48,0.4) 72%,rgba(251,252,254,0.98) 100%);"></div>
+<div style="position:absolute;bottom:54px;left:0;width:100%;text-align:center;">
+<p style="margin:14px 0 0;font-size:52px;letter-spacing:0.04em;font-weight:800;color:#ffffff;text-shadow:0 4px 26px rgba(10,16,32,0.85),0 2px 8px rgba(10,16,32,0.6);">${esc(g("name"))}</p>
+<p style="margin:14px 0 0;font-size:14px;letter-spacing:0.1em;color:#eef2fa;text-shadow:0 2px 12px rgba(10,16,32,0.85);">${esc(g("catch"))}</p>
+</div>
+</div>
+
+<!-- ===== 기본 정보 ===== -->
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:40px 32px 8px;">
+${infoBadge("서임명",g("info1v"))}
+${infoBadge("소속",g("info2v"))}
+${infoBadge("근속 연수",g("info3v"))}
+</div>
+
+<!-- ===== 외형 ===== -->
+<div style="padding:40px 32px 0;">
+<div style="text-align:center;margin-bottom:24px;">
+<p style="margin:0;font-size:11px;letter-spacing:0.4em;color:${t.labelSoft};font-weight:600;">APPEARANCE</p>
+<p style="margin:8px 0 0;font-size:22px;font-weight:800;letter-spacing:0.06em;color:${t.headText};">외형</p>
+</div>
+<div style="border-radius:16px;background:${t.appearGrad};box-shadow:0 10px 30px ${t.appearShadow};padding:30px 34px;">
+<p style="margin:0;font-size:14px;color:${t.bodyText};line-height:1.85;">${esc(g("appearance"))}</p>
+</div>
+</div>
+
+<!-- ===== 특징 ===== -->
+<div style="padding:48px 32px 0;">
+<div style="text-align:center;margin-bottom:24px;">
+<p style="margin:0;font-size:11px;letter-spacing:0.4em;color:${t.labelSoft};font-weight:600;">TRAITS</p>
+<p style="margin:8px 0 0;font-size:22px;font-weight:800;letter-spacing:0.06em;color:${t.headText};">특징</p>
+</div>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:24px;">
+${chips}
+</div>
+<div style="border-radius:16px;background:${t.traitBg};border:1px solid ${t.traitBorder};padding:28px 32px;">
+<p style="margin:0;font-size:13.5px;color:${t.bodyText};line-height:1.85;">${esc(g("traits"))}</p>
+</div>
+</div>
+
+<!-- ===== 능력 ===== -->
+<div style="padding:48px 32px 56px;">
+<div style="text-align:center;margin-bottom:24px;">
+<p style="margin:0;font-size:11px;letter-spacing:0.4em;color:${t.labelSoft};font-weight:600;">ABILITY</p>
+<p style="margin:8px 0 0;font-size:22px;font-weight:800;letter-spacing:0.06em;color:${t.headText};">능력</p>
+</div>
+<div style="border-radius:16px;background:${t.abilityGrad};box-shadow:0 10px 30px ${t.abilityShadow};padding:32px 36px;">
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+<p style="margin:0;font-size:20px;font-weight:800;color:${t.accent};letter-spacing:-0.02em;">${esc(g("abilityKo"))}</p>
+</div>
+<p style="margin:0 0 18px;font-size:11px;letter-spacing:0.25em;color:${t.label};font-weight:600;">${esc(g("abilityEn"))}</p>
+<p style="margin:0;font-size:14px;color:${t.bodyText};line-height:1.85;">${esc(g("abilityDesc"))}</p>
+<div style="border-top:1px solid ${t.abilityBorder};margin:22px 0 0;padding-top:20px;">
+<div style="display:flex;flex-wrap:wrap;gap:16px;">
+${sub(g("sub1t"),g("sub1d"))}
+${sub(g("sub2t"),g("sub2d"))}
+${sub(g("sub3t"),g("sub3d"))}
+</div>
+</div>
+</div>
+</div>
+
+</div>`;
+}
+
+/* ============================================================
+   미리보기 렌더 + 입력 바인딩
+============================================================ */
+const stage = document.getElementById("stage");
+function render(){ stage.innerHTML = buildCard(); }
+
+document.querySelectorAll(".editor input, .editor textarea").forEach(el=>{
+  el.addEventListener("input", render);
+});
+
+/* 테마 토글 */
+function setTheme(name){
+  currentTheme = name;
+  document.querySelectorAll(".theme-toggle button").forEach(b=>{
+    b.dataset.on = (b.dataset.theme === name);
+  });
+  // 소속 기본값 동기화 (사용자가 손대지 않은 경우만)
+  const aff = document.getElementById("info2v");
+  if(aff.value==="천국부"||aff.value==="지옥부") aff.value = THEMES[name].affiliation;
+  // 상단 버튼 색
+  document.querySelectorAll(".primary").forEach(b=>b.classList.toggle("red", name==="red"));
+  render();
+}
+document.querySelectorAll(".theme-toggle button").forEach(b=>{
+  b.addEventListener("click", ()=>setTheme(b.dataset.theme));
+});
+
+/* ============================================================
+   ImageKit 키 저장/로드
+============================================================ */
+const LS = "ck_imagekit_v1";
+function loadKeys(){
+  try{
+    const k = JSON.parse(localStorage.getItem(LS)||"{}");
+    if(k.public) document.getElementById("ikPublic").value = k.public;
+    if(k.private) document.getElementById("ikPrivate").value = k.private;
+    if(k.endpoint) document.getElementById("ikEndpoint").value = k.endpoint;
+    if(k.folder) document.getElementById("ikFolder").value = k.folder;
+    return k;
+  }catch(e){ return {}; }
+}
+function getKeys(){
+  return {
+    public: document.getElementById("ikPublic").value.trim(),
+    private: document.getElementById("ikPrivate").value.trim(),
+    endpoint: document.getElementById("ikEndpoint").value.trim(),
+    folder: document.getElementById("ikFolder").value.trim()
+  };
+}
+document.getElementById("saveKeys").addEventListener("click", ()=>{
+  const k = getKeys();
+  localStorage.setItem(LS, JSON.stringify(k));
+  const s = document.getElementById("keyStatus");
+  s.className = "upstatus ok"; s.textContent = "✓ 저장됨 (이 브라우저에만)";
+  setTimeout(()=>s.textContent="", 2500);
+});
+
+/* ============================================================
+   ImageKit 업로드 (브라우저 서명 = HMAC-SHA1)
+============================================================ */
+async function hmacSha1Hex(key, msg){
+  const enc = new TextEncoder();
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw", enc.encode(key), {name:"HMAC", hash:"SHA-1"}, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", cryptoKey, enc.encode(msg));
+  return [...new Uint8Array(sig)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+async function uploadToImageKit(file, statusEl, onDone){
+  const k = getKeys();
+  if(!k.public || !k.private){
+    statusEl.className="upstatus err";
+    statusEl.textContent="⚠️ 먼저 ⚙️ 설정에서 ImageKit 키를 입력하세요.";
+    return;
+  }
+  statusEl.className="upstatus busy"; statusEl.textContent="업로드 중…";
+  try{
+    const token = (crypto.randomUUID ? crypto.randomUUID() : Date.now()+"-"+Math.random());
+    const expire = Math.floor(Date.now()/1000) + 1800; // 30분
+    const signature = await hmacSha1Hex(k.private, token + expire);
+
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("fileName", file.name || ("char_"+Date.now()+".png"));
+    fd.append("publicKey", k.public);
+    fd.append("signature", signature);
+    fd.append("expire", expire);
+    fd.append("token", token);
+    fd.append("useUniqueFileName", "true");
+    if(k.folder) fd.append("folder", k.folder);
+
+    const res = await fetch("https://upload.imagekit.io/api/v1/files/upload", {method:"POST", body:fd});
+    const data = await res.json();
+    if(!res.ok){ throw new Error(data.message || ("HTTP "+res.status)); }
+    statusEl.className="upstatus ok"; statusEl.textContent="✓ 업로드 완료";
+    onDone(data.url);
+  }catch(err){
+    statusEl.className="upstatus err";
+    statusEl.textContent="✗ 실패: "+err.message;
+  }
+}
+
+/* 드롭존 연결 */
+function wireUploader(zoneId, inputId, statusId, urlInputId, thumbId){
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  const statusEl = document.getElementById(statusId);
+  const urlInput = document.getElementById(urlInputId);
+  const thumb = document.getElementById(thumbId);
+
+  const handle = file=>{
+    if(!file) return;
+    uploadToImageKit(file, statusEl, url=>{
+      urlInput.value = url;
+      thumb.style.display="block"; thumb.querySelector("img").src = url;
+      render();
+    });
+  };
+  zone.addEventListener("click", ()=>input.click());
+  input.addEventListener("change", e=>handle(e.target.files[0]));
+  ["dragover","dragenter"].forEach(ev=>zone.addEventListener(ev, e=>{e.preventDefault();zone.classList.add("drag");}));
+  ["dragleave","drop"].forEach(ev=>zone.addEventListener(ev, e=>{e.preventDefault();zone.classList.remove("drag");}));
+  zone.addEventListener("drop", e=>handle(e.dataTransfer.files[0]));
+}
+wireUploader("dropHero","fileHero","heroStatus","heroImage","heroThumb");
+
+/* URL 직접 입력 시 썸네일 갱신 */
+document.getElementById("heroImage").addEventListener("input", e=>{
+  const v = e.target.value.trim(), thumb=document.getElementById("heroThumb");
+  if(v){ thumb.style.display="block"; thumb.querySelector("img").src=v; }
+  else thumb.style.display="none";
+});
+
+/* ============================================================
+   코드 내보내기
+============================================================ */
+const modal = document.getElementById("codeModal");
+document.getElementById("btnCode").addEventListener("click", ()=>{
+  document.getElementById("codeArea").value = buildCard();
+  modal.classList.add("show");
+});
+document.getElementById("closeModal").addEventListener("click", ()=>modal.classList.remove("show"));
+modal.addEventListener("click", e=>{ if(e.target===modal) modal.classList.remove("show"); });
+document.getElementById("copyCode").addEventListener("click", async ()=>{
+  const ta = document.getElementById("codeArea");
+  try{ await navigator.clipboard.writeText(ta.value); }catch(e){ ta.select(); document.execCommand("copy"); }
+  const btn = document.getElementById("copyCode");
+  const o = btn.textContent; btn.textContent="복사됨 ✓"; setTimeout(()=>btn.textContent=o,1500);
+});
+document.getElementById("downloadCode").addEventListener("click", ()=>{
+  const blob = new Blob([document.getElementById("codeArea").value], {type:"text/html"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (document.getElementById("name").value||"character")+".html";
+  a.click(); URL.revokeObjectURL(a.href);
+});
+
+/* 초기화 */
+loadKeys();
+setTheme("blue");
+</script>
+</body>
+</html>
